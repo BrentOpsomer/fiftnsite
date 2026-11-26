@@ -4,7 +4,7 @@ import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sources = ['index.html', 'app.js', 'styles.css', 'assets/gameplay-rule.png'];
+const sources = ['index.html', 'app.js', 'styles.css', 'website-analytics.js', 'assets/gameplay-rule.png'];
 let modified;
 try {
   const dirty = execFileSync('git', ['status', '--porcelain', '--', ...sources], {cwd: root, encoding: 'utf8'}).trim();

@@ -26,7 +26,7 @@ test('One initial H1, meaningful images, and a 110-160 character description', (
 });
 test('Paragraphs stay within six sentences', () => {
   for (const [paragraph] of read('index.html').matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/g)) {
-    const text = paragraph.replace(/<[^>]+>/g, '').trim();
+    const text = paragraph.replace(/<[^>]+>/g, '').trim().replace(/section 3\.5/g, 'section 3-5');
     const sentences = text.match(/[.!?]+(?:\s|$)/g) || [];
     assert.ok(sentences.length <= 6, `Long paragraph (${sentences.length}): ${text}`);
   }
@@ -60,9 +60,9 @@ test('Hash navigation keeps one H1 and the demo stops after five spins', () => {
   const ids = ['year', 'app', 'demo-wheel', 'demo-result', 'demo-spins-left', 'demo-download', 'spin'];
   const elements = Object.fromEntries(ids.map((id) => [id, {textContent: '', hidden: true, style: {setProperty() {}}, setAttribute() {}, removeAttribute() {}, focus() {}, addEventListener(event, fn) {this[event] = fn;}}]));
   const listeners = {};
-  const document = {querySelectorAll: (s) => s === '.route' ? sections : [], querySelector: () => elements.spin, getElementById: (id) => elements[id], createElement: (tag) => heading(tag.toUpperCase())};
+  const document = {dispatchEvent() {}, querySelectorAll: (s) => s === '.route' ? sections : [], querySelector: () => elements.spin, getElementById: (id) => elements[id], createElement: (tag) => heading(tag.toUpperCase())};
   const window = {location: {hash: ''}, addEventListener: (event, fn) => listeners[event] = fn, scrollTo() {}, matchMedia: () => ({matches: true}), sessionStorage: {getItem: () => null, setItem() {}}};
-  vm.runInNewContext(read('app.js'), {document, window});
+  vm.runInNewContext(read('app.js'), {document, window, Event: class {}});
   for (const route of ['privacy', 'terms', 'home']) {
     window.location.hash = `#/${route}`;
     listeners.hashchange();

@@ -241,7 +241,7 @@
             <div class="doc-head">
                 <h2 data-page-title>Privacy Policy</h2>
                 <p class="fine">
-                    Last updated: <span id="pp-date">2026-11-04</span>
+                    Last updated: <span id="pp-date">2026-11-26</span>
                 </p>
             </div>
 
@@ -249,7 +249,7 @@
                 <h2>1. Overview</h2>
                 <p>
                     Brent Opsomer is responsible for the personal data described in this
-                    Privacy Policy when you use the FIFTN app (“App”). For privacy
+                    Privacy Policy when you use the FIFTN app (“App”) or getfiftn.com. For privacy
                     questions or requests, use the contact details in section 11.
                 </p>
 
@@ -320,19 +320,58 @@
                     measure ads and prevent abuse, depending on the platform and your settings.
                 </p>
 
+                <h3>3.5 Optional Website Analytics</h3>
+                <p>
+                    On getfiftn.com, we use HeyCatch only after you allow optional website
+                    analytics. It measures page visits, traffic sources, demo spins and
+                    clicks to the App Store or Google Play. These clicks do not tell us
+                    whether you installed the App or bought Premium. Declining does not
+                    affect the website, demo or download links.
+                </p>
+                <p>
+                    Our configuration disables IP-address storage and location derived
+                    from it, automatic click/form capture, and clicked text collection.
+                    No player names, form contents, account identity, session replay or
+                    screen recordings are sent by this integration. Page URLs, titles,
+                    traffic-source information and browser/device information may be
+                    included. Analytics identifiers stay in memory for that page load;
+                    we do not use persistent analytics cookies or visitor identifiers.
+                </p>
+                <p>
+                    HeyCatch stores analytics in the United States using its service
+                    providers, including PostHog US Cloud. It processes events through
+                    AI providers via OpenRouter to generate session summaries; this
+                    processing is part of its service, not optional within HeyCatch.
+                    Its published policy says the data is not used to train models.
+                    Its <a href="https://heycatch.ai/dpa">data processing agreement</a>
+                    and <a href="https://heycatch.ai/subprocessors">sub-processor list</a>
+                    describe the providers and international-transfer safeguards.
+                </p>
+                <p>
+                    Only your allow/decline preference is saved in this browser's local
+                    storage, for up to 180 days. Use Analytics settings in the website
+                    footer to change it at any time. Withdrawing stops new collection,
+                    but cannot recall events already sent. HeyCatch collects while our
+                    subscription is active and keeps data for two months after it ends,
+                    then deletes or irreversibly anonymises it unless we reactivate or
+                    request earlier deletion. Contact us below for a data request.
+                </p>
+
                 <h2>4. How We Use Data and Legal Bases (EEA/UK)</h2>
                 <ul>
                     <li>To provide the App and grant purchased or redeemed access, as necessary to provide the service you request.</li>
                     <li>To keep the App secure and prevent abuse, based on our legitimate interests where applicable.</li>
                     <li>To understand usage and improve the App with optional PostHog analytics, based on your consent in versions that offer this choice.</li>
                     <li>For advertising, consent where required by applicable law.</li>
+                    <li>To measure website visits and download-link clicks with optional HeyCatch analytics, based on your consent.</li>
                     <li>To comply with legal obligations where applicable.</li>
                 </ul>
 
                 <h2>5. Recipients</h2>
                 <p>
                     The services described above involve Google Firebase, RevenueCat,
-                    PostHog and Google AdMob. Apple and Google also handle purchases
+                    PostHog and Google AdMob. Optional website analytics also involves
+                    HeyCatch and the providers described in section 3.5. Apple and Google also handle purchases
                     through their own stores under their own privacy policies.
                 </p>
 
@@ -408,10 +447,18 @@
             <a href="#/privacy">Privacy</a>
             <span class="dot" aria-hidden="true">&#8226;</span>
             <a href="mailto:fiftn.party@gmail.com">Contact</a>
+            <button type="button" class="analytics-settings" data-analytics-settings hidden>Analytics settings</button>
         </div>
     </footer>
 
+    <section class="analytics-banner" id="website-analytics" role="dialog" aria-labelledby="website-analytics-title" aria-describedby="website-analytics-description website-analytics-status" hidden>
+        <h2 id="website-analytics-title">Allow website analytics?</h2>
+        <p id="website-analytics-description">HeyCatch helps us understand visits and download-link clicks. It processes data in the US and uses AI session summaries. The site works the same if you decline. <a href="#/privacy">Privacy details</a>.</p>
+        <p id="website-analytics-status" class="fine"></p>
+        <div class="analytics-actions"><button class="btn" id="analytics-decline" type="button">Decline</button><button class="btn" id="analytics-allow" type="button">Allow analytics</button></div>
+    </section>
     <script src="./app.js"></script>
+    <script type="module" src="./website-analytics.js"></script>
 </body>
 
 </html>

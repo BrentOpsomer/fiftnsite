@@ -62,5 +62,13 @@
       </div>
     </section>
   </main>
+  <footer class="footer"><div class="footer-inner"><a href="../#/privacy">Privacy</a><button type="button" class="analytics-settings" data-analytics-settings hidden>Analytics settings</button></div></footer>
+  <section class="analytics-banner" id="website-analytics" role="dialog" aria-labelledby="website-analytics-title" aria-describedby="website-analytics-description website-analytics-status" hidden>
+    <h2 id="website-analytics-title">Allow website analytics?</h2>
+    <p id="website-analytics-description">HeyCatch helps us understand visits and download-link clicks. It processes data in the US and uses AI session summaries. The site works the same if you decline. <a href="../#/privacy">Privacy details</a>.</p>
+    <p id="website-analytics-status" class="fine"></p>
+    <div class="analytics-actions"><button class="btn" id="analytics-decline" type="button">Decline</button><button class="btn" id="analytics-allow" type="button">Allow analytics</button></div>
+  </section>
+  <script type="module" src="../website-analytics.js"></script>
 </body>
 </html>

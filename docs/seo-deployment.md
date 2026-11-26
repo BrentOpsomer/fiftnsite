@@ -68,7 +68,7 @@ The HTML referrer meta policy is a browser fallback, not an HTTP response header
 Start CSP in **Report-Only** mode as the audit requests. Starting policy to review:
 
 ```text
-Content-Security-Policy-Report-Only: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://eu.i.posthog.com; form-action 'none'
+Content-Security-Policy-Report-Only: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' https://esm.sh; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://eu.i.posthog.com https://in.heycatch.ai; form-action 'none'
 ```
 
 Choose a real reporting endpoint before enabling remote CSP reports. Review
