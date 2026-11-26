@@ -5,7 +5,34 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>FIFTN | Party Game for Friends</title>
-    <meta name="description" content="One phone, five party games. Spin the wheel, pass the phone and play FIFTN with friends." />
+    <meta name="description" content="Play five party games on one phone with FIFTN. Add your friends, spin for truths, challenges and rules, then pass the phone. No account needed." />
+    <link rel="canonical" href="https://getfiftn.com/" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FIFTN" />
+    <meta property="og:url" content="https://getfiftn.com/" />
+    <meta property="og:title" content="FIFTN | Party Game for Friends" />
+    <meta property="og:description" content="One phone, five party games. Spin for truths, challenges and rules, then pass the phone to your friends." />
+    <meta property="og:image" content="https://getfiftn.com/assets/social-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="FIFTN party game wheel with Truth, Challenge, Penalty and Rule segments." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FIFTN | Party Game for Friends" />
+    <meta name="twitter:description" content="One phone, five party games. Spin for truths, challenges and rules, then pass the phone to your friends." />
+    <meta name="twitter:image" content="https://getfiftn.com/assets/social-card.png" />
+    <meta name="twitter:image:alt" content="FIFTN party game wheel with Truth, Challenge, Penalty and Rule segments." />
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "@id": "https://getfiftn.com/#organization",
+        "name": "FIFTN",
+        "url": "https://getfiftn.com/",
+        "logo": "https://getfiftn.com/assets/logo.svg",
+        "email": "fiftn.party@gmail.com"
+    }
+    </script>
     <link rel="stylesheet" href="./styles.css" />
 </head>
 
@@ -28,7 +55,7 @@
             <div class="hero">
                 <div class="hero-copy">
                     <p class="eyebrow"><span class="signal"></span> THE PARTY GAME FOR FRIENDS</p>
-                    <h1>Spin. Dare.<br /><em>Pass it on.</em></h1>
+                    <h1 data-page-title>Spin. Dare.<br /><em>Pass it on.</em></h1>
                     <p class="lead">Pass one phone around and see where the night goes. Spin for truths, dares and rules in a 15-minute round of chaos.</p>
                     <div class="cta-row">
                         <a class="store-badge" href="https://apps.apple.com/app/id6758054820" aria-label="Download FIFTN on the App Store">
@@ -72,6 +99,13 @@
                     <li><span class="mode-no">04</span><h3>Fast Enough</h3><p>Put your reactions to the test.</p></li>
                     <li><span class="mode-no">05</span><h3>Spin the Bottle</h3><p>Let the bottle pick who's next.</p></li>
                 </ol>
+                <figure class="gameplay-preview">
+                    <img src="./assets/gameplay-rule.png" alt="FIFTN gameplay screenshot showing a Rule card: until the game ends, a player who answers another player's question takes one penalty." width="450" height="976" loading="lazy" decoding="async" />
+                    <figcaption>
+                        <h3>A rule that stays in play.</h3>
+                        <p>This Rule card makes answering another player's question worth one penalty until the game ends. Other spins land on truths, challenges or penalties.</p>
+                    </figcaption>
+                </figure>
                 <div class="premium-note">
                     <span class="tag">FIFTN PREMIUM</span>
                     <p><strong>Put your inside jokes on the wheel.</strong> Create and save your own segments for Classic, with your own prompts and a choice of colours. Premium also unlocks Spicy, Sexy, Extreme and Festival, and removes ads. Choose monthly or lifetime access; available prices and any free trial are shown in the App before purchase.</p>
@@ -82,7 +116,7 @@
         <!-- TERMS -->
         <section class="card route" data-route="terms" hidden>
             <div class="doc-head">
-                <h1>Terms of Service</h1>
+                <h2 data-page-title>Terms of Service</h2>
                 <p class="fine">Last updated: <span id="tos-date">2026-11-03</span></p>
             </div>
 
@@ -205,7 +239,7 @@
         <!-- PRIVACY -->
         <section class="card route" data-route="privacy" hidden>
             <div class="doc-head">
-                <h1>Privacy Policy</h1>
+                <h2 data-page-title>Privacy Policy</h2>
                 <p class="fine">
                     Last updated: <span id="pp-date">2026-11-04</span>
                 </p>
@@ -263,11 +297,16 @@
                     along with app and device information. Purchase analytics may include
                     the product identifier, trial status and expiry. Promo redemption
                     analytics may include a campaign label and an internal code reference,
-                    rather than the redeemable code itself. We use these events to understand
-                    gameplay and improve the App. Events can be associated with your Firebase
+                    rather than the redeemable code itself.
+                </p>
+                <p>
+                    We use these events to understand gameplay and improve the App.
+                    Events can be associated with your Firebase
                     account identifier. In app versions with the analytics choice, PostHog
                     starts only after you allow optional analytics. You can change your choice
                     in Settings > Privacy without affecting gameplay, Premium or purchases.
+                </p>
+                <p>
                     Turning analytics off stops new analytics collection in the app; it does
                     not automatically erase events already sent. Older app versions may
                     have associated the Firebase identifier with RevenueCat analytics.
@@ -312,7 +351,10 @@
                     operating system settings where supported. In current app versions, you
                     can change optional analytics in Settings under Privacy. Where available,
                     the advertising privacy option in the same section lets you reopen the
-                    advertising consent form and change your choices. Advertising choices
+                    advertising consent form and change your choices.
+                </p>
+                <p>
+                    Advertising choices
                     are separate from optional analytics consent; declining analytics does
                     not remove ads. You can manage subscriptions
                     through your store account. Deleting the App does not cancel a subscription.

@@ -10,6 +10,14 @@
         const active = Object.hasOwn(titles, route) ? route : "home";
         document.querySelectorAll(".route").forEach((section) => {
             section.hidden = section.dataset.route !== active;
+            const heading = section.querySelector("[data-page-title]");
+            const tag = section.hidden ? "H2" : "H1";
+            if (heading && heading.tagName !== tag) {
+                const replacement = document.createElement(tag.toLowerCase());
+                replacement.setAttribute("data-page-title", "");
+                replacement.append(...heading.childNodes);
+                heading.replaceWith(replacement);
+            }
         });
         document.querySelectorAll(".nav-link").forEach((link) => {
             const selected = link.dataset.route === active;
