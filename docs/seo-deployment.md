@@ -31,7 +31,8 @@ The values below are the report's **available points**, not current/max scores.
 
 1. Run `node scripts/build-seo.mjs` and `node --test scripts/seo.test.mjs`.
 2. Publish using the existing GitHub Pages process.
-3. Verify `/robots.txt`, `/sitemap.xml`, and `/assets/social-card.png` return 200.
+3. Verify `/robots.txt` and `/sitemap.xml` return 200. Social previews intentionally
+   use text-only metadata; the retired AI banner must not be referenced.
 4. Validate the homepage JSON-LD in Google's Rich Results Test or Schema Markup
    Validator. Organization can be valid without an eligible rich result.
 

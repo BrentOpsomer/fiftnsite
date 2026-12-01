@@ -8,12 +8,13 @@ import vm from 'node:vm';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (name) => readFileSync(resolve(root, name), 'utf8');
 for (const [file, canonical] of [['index.html', 'https://getfiftn.com/'], ['download/index.html', 'https://getfiftn.com/download/']]) {
-  test(`${file}: canonical and complete social cards`, () => {
+  test(`${file}: canonical and text-only social cards without the retired banner`, () => {
     const html = read(file);
     assert.equal([...html.matchAll(/rel="canonical"/g)].length, 1);
     assert.ok(html.includes(`rel="canonical" href="${canonical}"`));
-    for (const property of ['og:title', 'og:description', 'og:image', 'og:image:alt', 'twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) assert.match(html, new RegExp(`(?:property|name)="${property}" content="[^"]+"`));
-    assert.ok(html.includes('content="summary_large_image"'));
+    for (const property of ['og:title', 'og:description', 'twitter:card', 'twitter:title', 'twitter:description']) assert.match(html, new RegExp(`(?:property|name)="${property}" content="[^"]+"`));
+    assert.ok(html.includes('content="summary"'));
+    assert.doesNotMatch(html, /social-card\.png|(?:property|name)="(?:og|twitter):image/);
   });
 }
 test('One initial H1, meaningful images, and a 110-160 character description', () => {
@@ -44,11 +45,6 @@ test('Sitemap omits noindex pages and robots advertises it', () => {
   assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ['https://getfiftn.com/']);
   assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
   for (const page of ['download/index.html', 'qr/index.html']) assert.ok(read(page).includes('name="robots" content="noindex"'));
-});
-test('Social image is 1200 x 630', () => {
-  const png = readFileSync(resolve(root, 'assets/social-card.png'));
-  assert.equal(png.readUInt32BE(16), 1200);
-  assert.equal(png.readUInt32BE(20), 630);
 });
 test('Hash navigation keeps one H1 and the demo stops after five spins', () => {
   const heading = (tagName) => ({tagName, childNodes: [], setAttribute() {}, append() {}, replaceWith(next) {this.owner.heading = next; next.owner = this.owner;}});
