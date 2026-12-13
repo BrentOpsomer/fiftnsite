@@ -18,8 +18,31 @@
   <meta name="twitter:description" content="Get FIFTN on the App Store or Google Play. One phone, five party games, no account required." />
   <link rel="stylesheet" href="../styles.css" />
   <script>
-    const appStoreUrl = "https://apps.apple.com/app/id6758054820";
-    const playStoreUrl = "https://play.google.com/store/apps/details?id=com.brentdeveloping.fiftn";
+    const appStoreUrl = new URL("https://apps.apple.com/app/apple-store/id6758054820");
+    const playStoreUrl = new URL("https://play.google.com/store/apps/details?id=com.brentdeveloping.fiftn");
+    const source = new URLSearchParams(location.search).get("from");
+    const campaigns = new Map([
+      ["instagram", "fiftn-instagram"],
+      ["youtube", "fiftn-youtube"],
+    ]);
+    const appleProviderToken = "128468428";
+    const campaign = campaigns.get(source);
+    if (campaign) {
+      playStoreUrl.searchParams.set("referrer", new URLSearchParams({
+        utm_source: source,
+        utm_medium: "social",
+        utm_campaign: campaign,
+      }).toString());
+      if (appleProviderToken) {
+        appStoreUrl.searchParams.set("pt", appleProviderToken);
+        appStoreUrl.searchParams.set("ct", campaign);
+        appStoreUrl.searchParams.set("mt", "8");
+      }
+      addEventListener("DOMContentLoaded", () => {
+        document.querySelector("[data-store='ios']").href = appStoreUrl.href;
+        document.querySelector("[data-store='android']").href = playStoreUrl.href;
+      }, { once: true });
+    }
     const userAgent = navigator.userAgent || navigator.vendor || "";
 
     if (/android/i.test(userAgent)) {
@@ -43,11 +66,11 @@
         <h1 id="download-title">Get <em>FIFTN.</em></h1>
         <p class="lead">One phone, five party games. Pick your store and get the party started.</p>
         <div class="download-stores">
-          <a class="store-badge" href="https://apps.apple.com/app/id6758054820" aria-label="Download FIFTN on the App Store">
+          <a class="store-badge" data-store="ios" href="https://apps.apple.com/app/id6758054820" aria-label="Download FIFTN on the App Store">
             <img class="store-icon" src="../assets/apple.svg" alt="" width="30" height="34" />
             <span class="store-copy"><span class="store-caption">Download on the</span><span class="store-name">App Store</span></span>
           </a>
-          <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.brentdeveloping.fiftn" aria-label="Get FIFTN on Google Play">
+          <a class="store-badge" data-store="android" href="https://play.google.com/store/apps/details?id=com.brentdeveloping.fiftn" aria-label="Get FIFTN on Google Play">
             <img class="store-icon" src="../assets/google-play.svg" alt="" width="30" height="34" />
             <span class="store-copy"><span class="store-caption">Get it on</span><span class="store-name">Google Play</span></span>
           </a>
