@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-seo.mjs",
-    "test": "node --test scripts/analytics.test.mjs scripts/seo.test.mjs"
+    "test": "node --test scripts/seo.test.mjs"
   }
 }

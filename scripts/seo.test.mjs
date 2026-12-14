@@ -46,6 +46,36 @@ test('Sitemap omits noindex pages and robots advertises it', () => {
   assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
   for (const page of ['download/index.html', 'qr/index.html']) assert.ok(read(page).includes('name="robots" content="noindex"'));
 });
+test('The website no longer loads the retired analytics SDK or consent banner', () => {
+  for (const file of ['index.html', 'download/index.html', 'qr/index.html', 'app.js', 'styles.css']) {
+    assert.doesNotMatch(read(file), /heycatch\.ai|@heycatch\/sdk|website-analytics|analytics-banner|fiftn:demo-spin/i);
+  }
+  assert.equal(existsSync(resolve(root, 'website-analytics.js')), false);
+  assert.match(read('qr/index.html'), /eu\.i\.posthog\.com/);
+});
+
+test('Instagram and YouTube links still send both mobile platforms to the right store campaign', () => {
+  const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  for (const channel of ['instagram', 'youtube']) {
+    for (const device of ['iPhone', 'Android']) {
+      let destination;
+      vm.runInNewContext(script, {
+        URL, URLSearchParams, location: {search: `?from=${channel}`}, navigator: {userAgent: device},
+        addEventListener() {}, window: {location: {replace(url) {destination = url;}}},
+      });
+      if (device === 'iPhone') {
+        assert.equal(destination.hostname, 'apps.apple.com');
+        assert.equal(destination.searchParams.get('ct'), `fiftn-${channel}`);
+      } else {
+        assert.equal(destination.hostname, 'play.google.com');
+        const referrer = new URLSearchParams(destination.searchParams.get('referrer'));
+        assert.equal(referrer.get('utm_source'), channel);
+        assert.equal(referrer.get('utm_campaign'), `fiftn-${channel}`);
+      }
+    }
+  }
+});
+
 test('Hash navigation keeps one H1 and the demo stops after five spins', () => {
   const heading = (tagName) => ({tagName, childNodes: [], setAttribute() {}, append() {}, replaceWith(next) {this.owner.heading = next; next.owner = this.owner;}});
   const sections = ['home', 'terms', 'privacy'].map((route) => {
@@ -56,9 +86,9 @@ test('Hash navigation keeps one H1 and the demo stops after five spins', () => {
   const ids = ['year', 'app', 'demo-wheel', 'demo-result', 'demo-spins-left', 'demo-download', 'spin'];
   const elements = Object.fromEntries(ids.map((id) => [id, {textContent: '', hidden: true, style: {setProperty() {}}, setAttribute() {}, removeAttribute() {}, focus() {}, addEventListener(event, fn) {this[event] = fn;}}]));
   const listeners = {};
-  const document = {dispatchEvent() {}, querySelectorAll: (s) => s === '.route' ? sections : [], querySelector: () => elements.spin, getElementById: (id) => elements[id], createElement: (tag) => heading(tag.toUpperCase())};
+  const document = {querySelectorAll: (s) => s === '.route' ? sections : [], querySelector: () => elements.spin, getElementById: (id) => elements[id], createElement: (tag) => heading(tag.toUpperCase())};
   const window = {location: {hash: ''}, addEventListener: (event, fn) => listeners[event] = fn, scrollTo() {}, matchMedia: () => ({matches: true}), sessionStorage: {getItem: () => null, setItem() {}}};
-  vm.runInNewContext(read('app.js'), {document, window, Event: class {}});
+  vm.runInNewContext(read('app.js'), {document, window});
   for (const route of ['privacy', 'terms', 'home']) {
     window.location.hash = `#/${route}`;
     listeners.hashchange();

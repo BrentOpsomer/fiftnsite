@@ -85,7 +85,6 @@
         busy = true;
         button.setAttribute("aria-disabled", "true");
         spinsUsed += 1;
-        document.dispatchEvent(new Event("fiftn:demo-spin"));
         try {
             window.sessionStorage.setItem(storageKey, String(spinsUsed));
         } catch {
