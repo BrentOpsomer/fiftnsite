@@ -46,6 +46,26 @@
       }, { once: true });
     }
     const userAgent = navigator.userAgent || navigator.vendor || "";
+    // Count tagged arrivals, not redirects or installs. Never slow down the store handoff.
+    function countArrival() {
+      try {
+        const nav = window.performance?.getEntriesByType?.("navigation")[0];
+        if ((nav && nav.type !== "navigate") || /bot|crawler|spider|preview|facebookexternalhit|headless/i.test(userAgent)) return;
+        if (document.prerendering || document.visibilityState === "hidden") {
+          document.addEventListener("visibilitychange", countArrival, { once: true });
+          return;
+        }
+        void fetch("https://eu.i.posthog.com/i/v0/e/", {
+          method: "POST", keepalive: true, credentials: "omit", referrerPolicy: "no-referrer",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            api_key: "phc_3wEcWLK4eiEMqCXx1xpVKgsFz5vnSCVXQW5MusFbHtH", event: "social_link_open", distinct_id: "download-link-" + source,
+            properties: { channel: source, $process_person_profile: false, $geoip_disable: true },
+          }),
+        }).catch(() => {});
+      } catch { /* Analytics is optional. */ }
+    }
+    if (campaign) countArrival();
 
     if (/android/i.test(userAgent)) {
       window.location.replace(playStoreUrl);

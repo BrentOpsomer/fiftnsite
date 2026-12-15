@@ -76,6 +76,28 @@ test('Social links send both mobile platforms to the right store campaign', () =
   }
 });
 
+test('Social counter records one tagged arrival, not a refresh, preview or store redirect', () => {
+  const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const events = [];
+  function visit(channel, type = 'navigate', userAgent = 'iPhone') {
+    let destination;
+    vm.runInNewContext(script, {
+      URL, URLSearchParams, location: {search: '?from=' + channel}, navigator: {userAgent},
+      document: {visibilityState: 'visible'}, addEventListener() {},
+      window: {performance: {getEntriesByType: () => [{type}]}, location: {replace(url) {destination = url;}}},
+      fetch: async (_, options) => events.push(JSON.parse(options.body)),
+    });
+    assert.equal(destination.hostname, 'apps.apple.com');
+  }
+  for (const channel of ['instagram', 'youtube', 'tiktok', 'facebook']) visit(channel);
+  visit('facebook', 'reload');
+  visit('youtube', 'back_forward');
+  visit('instagram', 'navigate', 'facebookexternalhit iPhone');
+  visit('other');
+  assert.deepEqual(events.map(e => e.properties.channel), ['instagram', 'youtube', 'tiktok', 'facebook']);
+  assert.ok(events.every(e => e.event === 'social_link_open' && !e.properties.$process_person_profile));
+});
+
 test('Hash navigation keeps one H1 and the demo stops after five spins', () => {
   const heading = (tagName) => ({tagName, childNodes: [], setAttribute() {}, append() {}, replaceWith(next) {this.owner.heading = next; next.owner = this.owner;}});
   const sections = ['home', 'terms', 'privacy'].map((route) => {
