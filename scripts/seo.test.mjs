@@ -56,7 +56,7 @@ test('The website no longer loads the retired analytics SDK or consent banner', 
 
 test('Social links send both mobile platforms to the right store campaign', () => {
   const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
-  for (const channel of ['instagram', 'youtube', 'tiktok']) {
+  for (const channel of ['instagram', 'youtube', 'tiktok', 'facebook']) {
     for (const device of ['iPhone', 'Android']) {
       let destination;
       vm.runInNewContext(script, {
