@@ -54,9 +54,9 @@ test('The website no longer loads the retired analytics SDK or consent banner', 
   assert.match(read('qr/index.html'), /eu\.i\.posthog\.com/);
 });
 
-test('Instagram and YouTube links still send both mobile platforms to the right store campaign', () => {
+test('Social links send both mobile platforms to the right store campaign', () => {
   const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
-  for (const channel of ['instagram', 'youtube']) {
+  for (const channel of ['instagram', 'youtube', 'tiktok']) {
     for (const device of ['iPhone', 'Android']) {
       let destination;
       vm.runInNewContext(script, {
