@@ -200,6 +200,35 @@ h1, h2, h3, p { margin: 0; }
 .download-stores { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
 .download-stores .store-badge { flex: 1 1 182px; max-width: 240px; }
 .download-panel .micro { margin-top: 6px; }
+.download-scan { display: grid; justify-items: center; gap: 9px; margin-top: 4px; }
+.download-scan img { display: block; border-radius: 12px; }
+.download-scan p { color: var(--cyan); font-size: .94rem; font-weight: 700; }
+@media (max-width: 600px) {
+  .download-scan { display: none; }
+}
+@media (min-width: 840px) {
+  .download-hero { padding-block: clamp(20px, 5svh, 52px); }
+  .download-panel:has(.download-scan:not([hidden])) {
+    width: min(100%, 900px);
+    grid-template-columns: minmax(0, 1fr) 230px;
+    column-gap: 32px;
+    padding: clamp(28px, 4vw, 46px);
+    text-align: left;
+    justify-items: start;
+  }
+  .download-panel:has(.download-scan:not([hidden])) > :not(.download-scan) { grid-column: 1; }
+  .download-scan {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: stretch;
+    align-content: center;
+    width: 100%;
+    padding-left: 32px;
+    border-left: 1px solid var(--line);
+  }
+  .download-scan img { width: 164px; height: auto; }
+  .download-panel:has(.download-scan:not([hidden])) .download-stores { justify-content: flex-start; }
+}
 
 .modes { border-top: 1px solid var(--line); padding-block: clamp(34px, 6vw, 70px); }
 .section-heading h2 { margin-top: 8px; font: 900 clamp(1.8rem, 4vw, 3.2rem)/1.1 var(--display); letter-spacing: -.05em; }

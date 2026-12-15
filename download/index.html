@@ -16,11 +16,11 @@
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Download FIFTN" />
   <meta name="twitter:description" content="Get FIFTN on the App Store or Google Play. One phone, five party games, no account required." />
-  <link rel="stylesheet" href="../styles.css" />
   <script>
     const appStoreUrl = new URL("https://apps.apple.com/app/apple-store/id6758054820");
     const playStoreUrl = new URL("https://play.google.com/store/apps/details?id=com.brentdeveloping.fiftn");
-    const source = new URLSearchParams(location.search).get("from");
+    const params = new URLSearchParams(location.search);
+    const source = params.get("from");
     const campaigns = new Map([
       ["instagram", "fiftn-instagram"],
       ["youtube", "fiftn-youtube"],
@@ -65,14 +65,23 @@
         }).catch(() => {});
       } catch { /* Analytics is optional. */ }
     }
-    if (campaign) countArrival();
+    if (campaign && params.get("via") !== "desktop-qr") countArrival();
 
     if (/android/i.test(userAgent)) {
       window.location.replace(playStoreUrl);
-    } else if (/iPad|iPhone|iPod/i.test(userAgent)) {
+    } else if (/iPad|iPhone|iPod/i.test(userAgent) ||
+        (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1)) {
       window.location.replace(appStoreUrl);
+    } else if (!/mobile/i.test(userAgent) && params.get("via") !== "desktop-qr") {
+      addEventListener("DOMContentLoaded", () => {
+        const panel = document.querySelector("[data-scan]");
+        const image = panel.querySelector("img");
+        image.onload = () => { panel.hidden = false; };
+        image.src = "../assets/download-" + (campaign ? source : "direct") + ".svg";
+      }, { once: true });
     }
   </script>
+  <link rel="stylesheet" href="../styles.css" />
 </head>
 <body class="download-page landing">
   <header class="header">
@@ -86,7 +95,11 @@
       <div class="wheel-stage download-panel">
         <p class="eyebrow"><span class="signal"></span> THE PARTY GAME FOR FRIENDS</p>
         <h1 id="download-title">Get <em>FIFTN.</em></h1>
-        <p class="lead">One phone, five party games. Pick your store and get the party started.</p>
+        <p class="lead">One phone. Five party games. Spin the wheel and pass it on.</p>
+        <div class="download-scan" data-scan hidden>
+          <img width="164" height="164" alt="FIFTN download QR code" />
+          <p>Scan with your phone</p>
+        </div>
         <div class="download-stores">
           <a class="store-badge" data-store="ios" href="https://apps.apple.com/app/id6758054820" aria-label="Download FIFTN on the App Store">
             <img class="store-icon" src="../assets/apple.svg" alt="" width="30" height="34" />

@@ -98,6 +98,40 @@ test('Social counter records one tagged arrival, not a refresh, preview or store
   assert.ok(events.every(e => e.event === 'social_link_open' && !e.properties.$process_person_profile));
 });
 
+test('Desktop QR uses only known channels; scan preserves the campaign without a second click', () => {
+  const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  for (const channel of ['instagram', 'youtube', 'tiktok', 'facebook', 'unknown']) {
+    const known = channel !== 'unknown';
+    const image = {};
+    const panel = { hidden: true, querySelector: () => image };
+    const links = {};
+    const events = [];
+    function open(userAgent, scan) {
+      let destination;
+      vm.runInNewContext(script, {
+        URL, URLSearchParams, location:{search:'?from='+channel+(scan?'&via=desktop-qr':'')},
+        navigator:{userAgent,maxTouchPoints:scan?5:0},
+        document:{visibilityState:'visible',querySelector:key=>key==='[data-scan]'?panel:(links[key]={})},
+        addEventListener(name,fn){if(name==='DOMContentLoaded')fn();},
+        window:{location:{replace(url){destination=url;}}},
+        fetch:async(_,opts)=>events.push(JSON.parse(opts.body)),
+      });
+      return destination;
+    }
+    assert.equal(open('Macintosh',false),undefined);
+    assert.equal(image.src,'../assets/download-'+(known?channel:'direct')+'.svg');
+    assert.ok(existsSync(resolve(root,'download',image.src)));
+    image.onload();
+    assert.equal(panel.hidden,false);
+    const ipad=open('Macintosh',true);
+    assert.equal(ipad.hostname,'apps.apple.com');
+    assert.equal(ipad.searchParams.get('ct'),known?'fiftn-'+channel:null);
+    const android=open('Android',true);
+    assert.equal(new URLSearchParams(android.searchParams.get('referrer')).get('utm_source'),known?channel:null);
+    assert.equal(events.length,known?1:0);
+  }
+});
+
 test('Hash navigation keeps one H1 and the demo stops after five spins', () => {
   const heading = (tagName) => ({tagName, childNodes: [], setAttribute() {}, append() {}, replaceWith(next) {this.owner.heading = next; next.owner = this.owner;}});
   const sections = ['home', 'terms', 'privacy'].map((route) => {
