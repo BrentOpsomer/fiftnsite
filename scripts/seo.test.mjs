@@ -85,7 +85,10 @@ test('Social counter records one tagged arrival, not a refresh, preview or store
       URL, URLSearchParams, location: {search: '?from=' + channel}, navigator: {userAgent},
       document: {visibilityState: 'visible'}, addEventListener() {},
       window: {performance: {getEntriesByType: () => [{type}]}, location: {replace(url) {destination = url;}}},
-      fetch: async (_, options) => events.push(JSON.parse(options.body)),
+      fetch: (_, options) => {
+        events.push({ ...JSON.parse(options.body), type:options.headers["Content-Type"], keep:options.keepalive });
+        return Promise.resolve();
+      },
     });
     assert.equal(destination.hostname, 'apps.apple.com');
   }
@@ -96,6 +99,7 @@ test('Social counter records one tagged arrival, not a refresh, preview or store
   visit('other');
   assert.deepEqual(events.map(e => e.properties.channel), ['instagram', 'youtube', 'tiktok', 'facebook']);
   assert.ok(events.every(e => e.event === 'social_link_open' && !e.properties.$process_person_profile));
+  assert.ok(events.every(e => e.type.startsWith('text/plain') && e.keep === true));
 });
 
 test('Desktop QR uses only known channels; scan preserves the campaign without a second click', () => {
