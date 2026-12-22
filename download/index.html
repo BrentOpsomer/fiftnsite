@@ -28,7 +28,8 @@
       ["facebook", "fiftn-facebook"],
     ]);
     const appleProviderToken = "128468428";
-    const campaign = campaigns.get(source);
+    const clip = /^[a-f0-9]{12}$/.test(params.get("clip") || "") ? params.get("clip") : null;
+    const campaign = campaigns.has(source) ? campaigns.get(source) + (clip ? "-" + clip : "") : null;
     if (campaign) {
       playStoreUrl.searchParams.set("referrer", new URLSearchParams({
         utm_source: source,
@@ -61,7 +62,7 @@
           headers: { "Content-Type": "text/plain;charset=UTF-8" },
           body: JSON.stringify({
             api_key: "phc_3wEcWLK4eiEMqCXx1xpVKgsFz5vnSCVXQW5MusFbHtH", event: "social_link_open", distinct_id: "download-link-" + source,
-            properties: { channel: source, $process_person_profile: false, $geoip_disable: true },
+            properties: { channel: source, ...(clip ? {clip} : {}), $process_person_profile: false, $geoip_disable: true },
           }),
         }).catch(() => {});
       } catch { /* Analytics is optional. */ }
@@ -73,7 +74,7 @@
     } else if (/iPad|iPhone|iPod/i.test(userAgent) ||
         (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1)) {
       window.location.replace(appStoreUrl);
-    } else if (!/mobile/i.test(userAgent) && params.get("via") !== "desktop-qr") {
+    } else if (!/mobile/i.test(userAgent) && params.get("via") !== "desktop-qr" && !(campaign && clip)) {
       addEventListener("DOMContentLoaded", () => {
         const panel = document.querySelector("[data-scan]");
         const image = panel.querySelector("img");

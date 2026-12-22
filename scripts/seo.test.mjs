@@ -76,6 +76,21 @@ test('Social links send both mobile platforms to the right store campaign', () =
   }
 });
 
+test('Video-specific links keep store tags and anonymous clicks in sync', () => {
+  const script=read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+  for(const userAgent of ['iPhone','Android']) for(const clip of ['abcd12345678','invalid']){
+    let dest,event;
+    vm.runInNewContext(script,{URL,URLSearchParams,navigator:{userAgent},
+      location:{search:'?from=instagram&clip='+clip},addEventListener(){},document:{visibilityState:'visible'},
+      window:{location:{replace(url){dest=url;}}},
+      fetch:(_,opts)=>{event=JSON.parse(opts.body);return Promise.resolve();}});
+    const expected=clip==='invalid'?'fiftn-instagram':'fiftn-instagram-'+clip;
+    const campaign=dest.searchParams.get('ct')??new URLSearchParams(dest.searchParams.get('referrer')).get('utm_campaign');
+    assert.equal(campaign,expected);
+    assert.equal(event.properties.clip,clip==='invalid'?undefined:clip);
+  }
+});
+
 test('Social counter records one tagged arrival, not a refresh, preview or store redirect', () => {
   const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
   const events = [];
