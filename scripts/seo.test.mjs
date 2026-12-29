@@ -56,18 +56,19 @@ test('The website no longer loads the retired analytics SDK or consent banner', 
 
 // Run the actual inline script without browser navigation, network or real timers.
 function downloadVisit({search = '?from=youtube', userAgent = 'iPhone', navigator = {},
-  visibilityState = 'visible', prerendering = false, performance, send = () => Promise.resolve()} = {}) {
+  visibilityState = 'visible', prerendering = false, focused = true, framed = false, performance, send = () => Promise.resolve()} = {}) {
   const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
   const requests = [], destinations = [], timers = new Map();
   const links = {ios: {}, android: {}};
   const image = {};
   const panel = {hidden: true, querySelector: () => image};
   const document = Object.assign(new EventTarget(), {
-    visibilityState, prerendering,
+    visibilityState, prerendering, hasFocus: () => focused,
     querySelector: selector => selector === '[data-scan]' ? panel : links[selector.match(/'(\w+)'/)[1]],
   });
   const window = Object.assign(new EventTarget(), {
-    document, navigator: {userAgent, ...navigator}, performance,
+    document, navigator: {userAgent: 'Mozilla/5.0 (' + userAgent + ') AppleWebKit/605.1.15', ...navigator}, performance,
+    top: framed ? {} : null, self: null,
     location: {search, replace: url => destinations.push(new URL(url))},
     fetch(url, options) {
       requests.push({url, options, body: JSON.parse(options.body)});
@@ -143,12 +144,39 @@ for (const channel of channels) {
         assert.equal(body.event, 'social_link_open');
         assert.equal(body.distinct_id, 'download-link-' + channel);
         assert.deepEqual(body.properties, {
-          channel, ...(clip ? {clip} : {}), $process_person_profile: false, $geoip_disable: true,
+          channel, ...(clip ? {clip} : {}), opening_filter: 'browser-v2', $user_agent: 'AppleWebKit', $process_person_profile: false, $geoip_disable: true,
         });
       }
     });
   }
 }
+
+test('Foreground browsers including in-app views send only a coarse family, never the device string', () => {
+  for (const [ua, family] of [
+    ['Mozilla/5.0 (Android; sensitive-model) AppleWebKit/537.36 Chrome/123.0 TikTok/1', 'Chrome'],
+    ['Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 Instagram 353', 'AppleWebKit'],
+    ['Mozilla/5.0 (Windows NT 10.0; rv:113.0) Gecko/20100101 Firefox/113.0', 'Firefox']
+  ]) {
+    const {requests} = downloadVisit({navigator:{userAgent:ua}});
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].body.properties.$user_agent, family);
+    assert.doesNotMatch(requests[0].options.body, /sensitive-model|Mozilla|605\.1|Windows NT/);
+  }
+});
+
+test('All channels reject unattended or unidentified traffic without dropping store attribution', () => {
+  for (const channel of channels) {
+    for (const options of [{focused:false}, {framed:true}, {navigator:{userAgent:'iPhone'}},
+      {userAgent:'iPhone Googlebot'}, {userAgent:'iPhone meta-externalagent'}, {userAgent:'iPhone HeadlessChrome'},
+      {userAgent:'iPhone link-unfurl'}, {userAgent:'iPhone ByteSpider'}, {userAgent:'iPhone crawler'},
+      {navigator:{webdriver:true}}, {search:'?from='+channel+'&test_click=1'}]) {
+      const visit=downloadVisit({search:'?from='+channel,...options});
+      assert.equal(visit.requests.length,0);
+      assert.equal(visit.destinations[0].searchParams.get('ct'),'fiftn-'+channel);
+    }
+  }
+  assert.equal(downloadVisit({navigator:{userAgent:'', vendor:'Apple'}}).requests.length,0);
+});
 
 test('No attribution for missing, unknown or ambiguous sources, even with a clip', () => {
   for (const query of ['', 'from=other', 'from=snapchat&from=instagram', 'from=youtube&from=youtube', 'utm_source=tiktok']) {

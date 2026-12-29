@@ -63,7 +63,16 @@
       try {
         if (!campaign || fromDesktopQR || navigator.globalPrivacyControl ||
             navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.webdriver ||
-            /bot|crawler|spider|preview|facebookexternalhit|headless/i.test(userAgent)) return;
+            window.top !== window.self || document.visibilityState !== "visible" || !document.hasFocus() ||
+            ["test_click", "qa", "test", "preview"].some(key => params.has(key))) return;
+        // Reject previews against the full string locally. Only send the browser family,
+        // never the OS, model, app identifiers or version of the device.
+        const ua = navigator.userAgent || "";
+        if (!/^Mozilla\/5\.0\b/.test(ua) ||
+            /bot|crawl|spider|preview|facebookexternalhit|headless|slurp|scanner|fetcher|unfurl|prerender|phantomjs|puppeteer|playwright|selenium|lighthouse|pageSpeed|curl\/|wget\/|python-|go-http-client|httpclient|scrapy|bytespider|meta-external|embedly|monitoring/i.test(ua)) return;
+        const family = ua.match(/\b(Chrome|CriOS|Firefox|FxiOS)\/\d/)?.[1] ||
+          ua.match(/\b(AppleWebKit)\/\d/)?.[1];
+        if (!family || !/\b(?:AppleWebKit|Gecko)\/\d/.test(ua)) return;
         const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
         if (nav ? nav.type !== "navigate" : window.performance?.navigation?.type > 0) return;
         return fetch("https://eu.i.posthog.com/i/v0/e/", {
@@ -72,7 +81,8 @@
           headers: { "Content-Type": "text/plain;charset=UTF-8" },
           body: JSON.stringify({
             api_key: "phc_3wEcWLK4eiEMqCXx1xpVKgsFz5vnSCVXQW5MusFbHtH", event: "social_link_open", distinct_id: "download-link-" + source,
-            properties: { channel: source, ...(clip ? {clip} : {}), $process_person_profile: false, $geoip_disable: true },
+            properties: { channel: source, ...(clip ? {clip} : {}), opening_filter: "browser-v2",
+              $user_agent: family, $process_person_profile: false, $geoip_disable: true },
           }),
         }).catch(() => {});
       } catch { /* Analytics is optional. */ }
