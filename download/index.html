@@ -20,15 +20,19 @@
     const appStoreUrl = new URL("https://apps.apple.com/app/apple-store/id6758054820");
     const playStoreUrl = new URL("https://play.google.com/store/apps/details?id=com.brentdeveloping.fiftn");
     const params = new URLSearchParams(location.search);
-    const source = params.get("from");
+    const sources = params.getAll("from");
+    const source = sources.length === 1 ? sources[0] : null;
+    const fromDesktopQR = params.getAll("via").some(value => value.trim().toLowerCase() === "desktop-qr");
     const campaigns = new Map([
       ["instagram", "fiftn-instagram"],
       ["youtube", "fiftn-youtube"],
       ["tiktok", "fiftn-tiktok"],
       ["facebook", "fiftn-facebook"],
+      ["snapchat", "fiftn-snapchat"],
     ]);
     const appleProviderToken = "128468428";
-    const clip = /^[a-f0-9]{12}$/.test(params.get("clip") || "") ? params.get("clip") : null;
+    const clips = params.getAll("clip");
+    const clip = clips.length === 1 && /^[a-f0-9]{12}$/.test(clips[0]) ? clips[0] : null;
     const campaign = campaigns.has(source) ? campaigns.get(source) + (clip ? "-" + clip : "") : null;
     if (campaign) {
       playStoreUrl.searchParams.set("referrer", new URLSearchParams({
@@ -47,16 +51,22 @@
       }, { once: true });
     }
     const userAgent = navigator.userAgent || navigator.vendor || "";
-    // Count tagged arrivals, not redirects or installs. Never slow down the store handoff.
+    const android = /android/i.test(userAgent);
+    const ios = /iPad|iPhone|iPod/i.test(userAgent) ||
+      (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1);
+    // Unknown or conflicting devices keep both store buttons.
+    const store = android === ios || /windows phone/i.test(userAgent) ? null
+      : android ? playStoreUrl : appStoreUrl;
+
+    // Count only the original tagged arrival, not a QR handoff, store click or install.
     function countArrival() {
       try {
-        const nav = window.performance?.getEntriesByType?.("navigation")[0];
-        if ((nav && nav.type !== "navigate") || /bot|crawler|spider|preview|facebookexternalhit|headless/i.test(userAgent)) return;
-        if (document.prerendering || document.visibilityState === "hidden") {
-          document.addEventListener("visibilitychange", countArrival, { once: true });
-          return;
-        }
-        void fetch("https://eu.i.posthog.com/i/v0/e/", {
+        if (!campaign || fromDesktopQR || navigator.globalPrivacyControl ||
+            navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.webdriver ||
+            /bot|crawler|spider|preview|facebookexternalhit|headless/i.test(userAgent)) return;
+        const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
+        if (nav ? nav.type !== "navigate" : window.performance?.navigation?.type > 0) return;
+        return fetch("https://eu.i.posthog.com/i/v0/e/", {
           method: "POST", keepalive: true, credentials: "omit", referrerPolicy: "no-referrer",
           // A plain JSON string avoids a CORS preflight racing the store redirect.
           headers: { "Content-Type": "text/plain;charset=UTF-8" },
@@ -67,14 +77,41 @@
         }).catch(() => {});
       } catch { /* Analytics is optional. */ }
     }
-    if (campaign && params.get("via") !== "desktop-qr") countArrival();
 
-    if (/android/i.test(userAgent)) {
-      window.location.replace(playStoreUrl);
-    } else if (/iPad|iPhone|iPod/i.test(userAgent) ||
-        (/Macintosh/i.test(userAgent) && navigator.maxTouchPoints > 1)) {
-      window.location.replace(appStoreUrl);
-    } else if (!/mobile/i.test(userAgent) && params.get("via") !== "desktop-qr" && !(campaign && clip)) {
+    function start() {
+      // Wait for activation before either operation: an early redirect loses hidden arrivals.
+      if (document.prerendering) {
+        document.addEventListener("prerenderingchange", start, { once: true });
+        return;
+      }
+      if (document.visibilityState === "hidden") {
+        document.addEventListener("visibilitychange", start, { once: true });
+        return;
+      }
+      const request = countArrival();
+      if (!store) return;
+      if (!request) return window.location.replace(store);
+
+      // Give keepalive a short head start. Never retry or override a manual choice.
+      let finished = false;
+      function openStore() {
+        if (finished) return;
+        finished = true;
+        window.location.replace(store);
+      }
+      const timer = setTimeout(openStore, 200);
+      request.then(() => {
+        clearTimeout(timer);
+        openStore();
+      });
+      addEventListener("pagehide", () => { finished = true; }, { once: true });
+      addEventListener("click", event => {
+        if (event.target.closest("a")) finished = true;
+      });
+    }
+    start();
+
+    if (!store && !/mobile/i.test(userAgent) && !fromDesktopQR && !(campaign && clip)) {
       addEventListener("DOMContentLoaded", () => {
         const panel = document.querySelector("[data-scan]");
         const image = panel.querySelector("img");

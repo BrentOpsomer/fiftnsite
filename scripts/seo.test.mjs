@@ -54,100 +54,197 @@ test('The website no longer loads the retired analytics SDK or consent banner', 
   assert.match(read('qr/index.html'), /eu\.i\.posthog\.com/);
 });
 
-test('Social links send both mobile platforms to the right store campaign', () => {
+// Run the actual inline script without browser navigation, network or real timers.
+function downloadVisit({search = '?from=youtube', userAgent = 'iPhone', navigator = {},
+  visibilityState = 'visible', prerendering = false, performance, send = () => Promise.resolve()} = {}) {
   const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
-  for (const channel of ['instagram', 'youtube', 'tiktok', 'facebook']) {
-    for (const device of ['iPhone', 'Android']) {
-      let destination;
-      vm.runInNewContext(script, {
-        URL, URLSearchParams, location: {search: `?from=${channel}`}, navigator: {userAgent: device},
-        addEventListener() {}, window: {location: {replace(url) {destination = url;}}},
-      });
-      if (device === 'iPhone') {
-        assert.equal(destination.hostname, 'apps.apple.com');
-        assert.equal(destination.searchParams.get('ct'), `fiftn-${channel}`);
-      } else {
-        assert.equal(destination.hostname, 'play.google.com');
-        const referrer = new URLSearchParams(destination.searchParams.get('referrer'));
-        assert.equal(referrer.get('utm_source'), channel);
-        assert.equal(referrer.get('utm_campaign'), `fiftn-${channel}`);
+  const requests = [], destinations = [], timers = new Map();
+  const links = {ios: {}, android: {}};
+  const image = {};
+  const panel = {hidden: true, querySelector: () => image};
+  const document = Object.assign(new EventTarget(), {
+    visibilityState, prerendering,
+    querySelector: selector => selector === '[data-scan]' ? panel : links[selector.match(/'(\w+)'/)[1]],
+  });
+  const window = Object.assign(new EventTarget(), {
+    document, navigator: {userAgent, ...navigator}, performance,
+    location: {search, replace: url => destinations.push(new URL(url))},
+    fetch(url, options) {
+      requests.push({url, options, body: JSON.parse(options.body)});
+      return send();
+    },
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  });
+  vm.runInNewContext(script, {
+    ...window, window, URL, URLSearchParams, addEventListener: window.addEventListener.bind(window),
+  });
+  window.dispatchEvent(new Event('DOMContentLoaded'));
+  return {document, window, requests, destinations, links, panel, image, timers};
+}
+
+test('A hidden or prerendered visit waits for activation, then hands off only once', async () => {
+  for (const prerendering of [false, true]) {
+    const visit = downloadVisit({visibilityState: 'hidden', prerendering});
+    assert.equal(visit.destinations.length, 0);
+    assert.equal(visit.requests.length, 0);
+    visit.document.visibilityState = 'visible';
+    visit.document.dispatchEvent(new Event('visibilitychange'));
+    if (prerendering) {
+      assert.equal(visit.requests.length, 0);
+      visit.document.prerendering = false;
+      visit.document.dispatchEvent(new Event('prerenderingchange'));
+    }
+    visit.document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise(setImmediate);
+    assert.equal(visit.requests.length, 1);
+    assert.equal(visit.destinations.length, 1);
+    assert.equal(visit.destinations[0].searchParams.get('ct'), 'fiftn-youtube');
+  }
+});
+
+test('A QR marker anywhere in via keeps the store campaign but never counts a second arrival', () => {
+  for (const via of ['other&via=desktop-qr', 'desktop-qr&via=other', 'desktop-qr']) {
+    const visit = downloadVisit({search: '?from=snapchat&via=' + via});
+    assert.equal(visit.requests.length, 0);
+    assert.equal(visit.destinations[0].searchParams.get('ct'), 'fiftn-snapchat');
+  }
+});
+
+const channels = ['instagram', 'youtube', 'tiktok', 'facebook', 'snapchat'];
+const apple = 'https://apps.apple.com/app/apple-store/id6758054820';
+const play = 'https://play.google.com/store/apps/details?id=com.brentdeveloping.fiftn';
+
+for (const channel of channels) {
+  for (const userAgent of ['iPhone', 'Android']) {
+    test(`${channel} on ${userAgent}: campaign, buttons and one anonymous arrival agree`, async () => {
+      for (const raw of ['', '&clip=abcd12345678', '&clip=invalid', '&clip=abcd12345678&clip=111122223333']) {
+        const clip = raw === '&clip=abcd12345678' ? 'abcd12345678' : null;
+        const campaign = 'fiftn-' + channel + (clip ? '-' + clip : '');
+        const search = '?from=' + channel + raw + '&utm_source=wrong&redirect=ignore&token=ignore';
+        const visit = downloadVisit({userAgent, search, performance: {getEntriesByType: () => [{type: 'navigate'}]}});
+        await new Promise(setImmediate);
+
+        const referrer = `utm_source=${channel}&utm_medium=social&utm_campaign=${campaign}`;
+        assert.equal(visit.links.ios.href, `${apple}?pt=128468428&ct=${campaign}&mt=8`);
+        assert.equal(visit.links.android.href, play + '&referrer=' + encodeURIComponent(referrer));
+        assert.equal(visit.destinations.length, 1);
+        assert.equal(visit.destinations[0].href, visit.links[userAgent === 'iPhone' ? 'ios' : 'android'].href);
+        assert.equal(visit.timers.size, 0);
+        assert.equal(visit.requests.length, 1);
+        const [{url, body, options}] = visit.requests;
+        assert.equal(url, 'https://eu.i.posthog.com/i/v0/e/');
+        assert.equal(options.method, 'POST');
+        assert.equal(options.credentials, 'omit');
+        assert.equal(options.referrerPolicy, 'no-referrer');
+        assert.equal(options.keepalive, true);
+        assert.match(options.headers['Content-Type'], /^text\/plain/);
+        assert.deepEqual(Object.keys(body).sort(), ['api_key', 'distinct_id', 'event', 'properties']);
+        assert.equal(body.event, 'social_link_open');
+        assert.equal(body.distinct_id, 'download-link-' + channel);
+        assert.deepEqual(body.properties, {
+          channel, ...(clip ? {clip} : {}), $process_person_profile: false, $geoip_disable: true,
+        });
       }
+    });
+  }
+}
+
+test('No attribution for missing, unknown or ambiguous sources, even with a clip', () => {
+  for (const query of ['', 'from=other', 'from=snapchat&from=instagram', 'from=youtube&from=youtube', 'utm_source=tiktok']) {
+    for (const userAgent of ['Android', 'iPhone']) {
+      const visit = downloadVisit({userAgent, search: '?' + query + '&clip=abcd12345678'});
+      assert.equal(visit.requests.length, 0);
+      assert.equal(visit.destinations[0].href, userAgent === 'Android' ? play : apple);
     }
   }
 });
 
-test('Video-specific links keep store tags and anonymous clicks in sync', () => {
-  const script=read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
-  for(const userAgent of ['iPhone','Android']) for(const clip of ['abcd12345678','invalid']){
-    let dest,event;
-    vm.runInNewContext(script,{URL,URLSearchParams,navigator:{userAgent},
-      location:{search:'?from=instagram&clip='+clip},addEventListener(){},document:{visibilityState:'visible'},
-      window:{location:{replace(url){dest=url;}}},
-      fetch:(_,opts)=>{event=JSON.parse(opts.body);return Promise.resolve();}});
-    const expected=clip==='invalid'?'fiftn-instagram':'fiftn-instagram-'+clip;
-    const campaign=dest.searchParams.get('ct')??new URLSearchParams(dest.searchParams.get('referrer')).get('utm_campaign');
-    assert.equal(campaign,expected);
-    assert.equal(event.properties.clip,clip==='invalid'?undefined:clip);
+test('Social counter skips reloads, history, previews and opt-outs without blocking the store', () => {
+  for (const options of [
+    {performance: {getEntriesByType: () => [{type: 'reload'}]}},
+    {performance: {getEntriesByType: () => [{type: 'back_forward'}]}},
+    {performance: {navigation: {type: 1}}},
+    {performance: {getEntriesByType: () => [], navigation: {type: 2}}},
+    {userAgent: 'facebookexternalhit iPhone'}, {userAgent: 'SnapchatBot iPhone'},
+    {navigator: {webdriver: true}}, {navigator: {doNotTrack: '1'}}, {navigator: {globalPrivacyControl: true}},
+  ]) {
+    const visit = downloadVisit(options);
+    assert.equal(visit.requests.length, 0);
+    assert.equal(visit.destinations[0].hostname, 'apps.apple.com');
   }
 });
 
-test('Social counter records one tagged arrival, not a refresh, preview or store redirect', () => {
-  const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
-  const events = [];
-  function visit(channel, type = 'navigate', userAgent = 'iPhone') {
-    let destination;
-    vm.runInNewContext(script, {
-      URL, URLSearchParams, location: {search: '?from=' + channel}, navigator: {userAgent},
-      document: {visibilityState: 'visible'}, addEventListener() {},
-      window: {performance: {getEntriesByType: () => [{type}]}, location: {replace(url) {destination = url;}}},
-      fetch: (_, options) => {
-        events.push({ ...JSON.parse(options.body), type:options.headers["Content-Type"], keep:options.keepalive });
-        return Promise.resolve();
-      },
-    });
-    assert.equal(destination.hostname, 'apps.apple.com');
+test('Blocked or failed collection still opens the store without a retry', async () => {
+  for (const send of [
+    () => { throw new Error('blocked'); },
+    () => Promise.reject(new Error('offline')),
+    () => Promise.resolve({ok: false, status: 503}),
+  ]) {
+    const visit = downloadVisit({userAgent: 'Android', send});
+    await new Promise(setImmediate);
+    assert.equal(visit.destinations.length, 1);
+    assert.equal(visit.destinations[0].href, visit.links.android.href);
+    assert.equal(visit.requests.length, 1);
+    assert.equal(visit.timers.size, 0);
   }
-  for (const channel of ['instagram', 'youtube', 'tiktok', 'facebook']) visit(channel);
-  visit('facebook', 'reload');
-  visit('youtube', 'back_forward');
-  visit('instagram', 'navigate', 'facebookexternalhit iPhone');
-  visit('other');
-  assert.deepEqual(events.map(e => e.properties.channel), ['instagram', 'youtube', 'tiktok', 'facebook']);
-  assert.ok(events.every(e => e.event === 'social_link_open' && !e.properties.$process_person_profile));
-  assert.ok(events.every(e => e.type.startsWith('text/plain') && e.keep === true));
+});
+
+test('A stalled request cannot hold the store, redirect twice or override manual navigation', async () => {
+  for (const action of ['timeout', 'pagehide', 'click']) {
+    let finish;
+    const visit = downloadVisit({send: () => new Promise(resolve => { finish = resolve; })});
+    assert.equal(visit.requests.length, 1);
+    assert.equal(visit.destinations.length, 0);
+    assert.equal(visit.timers.size, 1);
+    const [[timeout, ms]] = visit.timers;
+    assert.ok(ms > 0 && ms <= 200);
+    if (action === 'click') {
+      const event = new Event('click');
+      Object.defineProperty(event, 'target', {value: {closest: () => visit.links.android}});
+      visit.window.dispatchEvent(event);
+    }
+    if (action === 'pagehide') visit.window.dispatchEvent(new Event('pagehide'));
+    timeout();
+    assert.equal(visit.destinations.length, action === 'timeout' ? 1 : 0);
+    finish();
+    await new Promise(setImmediate);
+    assert.equal(visit.destinations.length, action === 'timeout' ? 1 : 0);
+    assert.equal(visit.requests.length, 1);
+  }
+});
+
+test('Manual store choices keep clip tags and never show a QR that would lose the clip', () => {
+  for (const userAgent of ['Macintosh', 'Unknown Mobile', 'Windows Phone Android', 'iPhone Android']) {
+    const visit = downloadVisit({userAgent, search: '?from=tiktok&clip=12345abc6789'});
+    assert.equal(visit.destinations.length, 0);
+    assert.equal(visit.requests.length, 1);
+    assert.equal(visit.image.src, undefined);
+    assert.match(visit.links.ios.href, /ct=fiftn-tiktok-12345abc6789/);
+    assert.match(visit.links.android.href, /utm_campaign%3Dfiftn-tiktok-12345abc6789/);
+  }
 });
 
 test('Desktop QR uses only known channels; scan preserves the campaign without a second click', () => {
-  const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
-  for (const channel of ['instagram', 'youtube', 'tiktok', 'facebook', 'unknown']) {
+  for (const channel of [...channels, 'unknown']) {
     const known = channel !== 'unknown';
-    const image = {};
-    const panel = { hidden: true, querySelector: () => image };
-    const links = {};
-    const events = [];
-    function open(userAgent, scan) {
-      let destination;
-      vm.runInNewContext(script, {
-        URL, URLSearchParams, location:{search:'?from='+channel+(scan?'&via=desktop-qr':'')},
-        navigator:{userAgent,maxTouchPoints:scan?5:0},
-        document:{visibilityState:'visible',querySelector:key=>key==='[data-scan]'?panel:(links[key]={})},
-        addEventListener(name,fn){if(name==='DOMContentLoaded')fn();},
-        window:{location:{replace(url){destination=url;}}},
-        fetch:async(_,opts)=>events.push(JSON.parse(opts.body)),
-      });
-      return destination;
-    }
-    assert.equal(open('Macintosh',false),undefined);
-    assert.equal(image.src,'../assets/download-'+(known?channel:'direct')+'.svg');
-    assert.ok(existsSync(resolve(root,'download',image.src)));
-    image.onload();
-    assert.equal(panel.hidden,false);
-    const ipad=open('Macintosh',true);
-    assert.equal(ipad.hostname,'apps.apple.com');
-    assert.equal(ipad.searchParams.get('ct'),known?'fiftn-'+channel:null);
-    const android=open('Android',true);
-    assert.equal(new URLSearchParams(android.searchParams.get('referrer')).get('utm_source'),known?channel:null);
-    assert.equal(events.length,known?1:0);
+    const desktop = downloadVisit({userAgent: 'Macintosh', search: '?from=' + channel});
+    assert.equal(desktop.destinations.length, 0);
+    assert.equal(desktop.requests.length, known ? 1 : 0);
+    assert.equal(desktop.image.src, '../assets/download-' + (known ? channel : 'direct') + '.svg');
+    assert.ok(existsSync(resolve(root, 'download', desktop.image.src)));
+    desktop.image.onload();
+    assert.equal(desktop.panel.hidden, false);
+
+    const search = '?' + (known ? 'from=' + channel + '&' : '') + 'via=desktop-qr';
+    const ipad = downloadVisit({userAgent: 'Macintosh', navigator: {maxTouchPoints: 5}, search});
+    const android = downloadVisit({userAgent: 'Android', search});
+    assert.equal(ipad.destinations[0].hostname, 'apps.apple.com');
+    assert.equal(ipad.destinations[0].searchParams.get('ct'), known ? 'fiftn-' + channel : null);
+    assert.equal(android.destinations[0].hostname, 'play.google.com');
+    const referrer = new URLSearchParams(android.destinations[0].searchParams.get('referrer'));
+    assert.equal(referrer.get('utm_source'), known ? channel : null);
+    assert.equal(ipad.requests.length + android.requests.length, 0);
   }
 });
 
