@@ -58,7 +58,27 @@
     const store = android === ios || /windows phone/i.test(userAgent) ? null
       : android ? playStoreUrl : appStoreUrl;
 
-    // Count only the original tagged arrival, not a QR handoff, store click or install.
+    // A campaign tag alone can be pasted or copied. Check the browser source
+    // locally; do not send the referring URL or a mobile package identifier.
+    function hasMatchingSource() {
+      if (!document.referrer) return false;
+      const origin = new URL(document.referrer);
+      if (origin.username || origin.password || origin.port) return false;
+      if (origin.protocol === "android-app:") {
+        const apps = {
+          instagram: "com.instagram.android", youtube: "com.google.android.youtube",
+          facebook: "com.facebook.katana", tiktok: "com.zhiliaoapp.musically",
+          snapchat: "com.snapchat.android",
+        };
+        return origin.hostname === apps[source];
+      }
+      if (origin.protocol !== "https:") return false;
+      const domain = source + ".com";
+      return origin.hostname === domain || origin.hostname.endsWith("." + domain) ||
+        (source === "youtube" && origin.hostname === "youtu.be");
+    }
+
+    // Only measure a qualified arrival, never a QR handoff, store click or install.
     function countArrival() {
       try {
         if (!campaign || fromDesktopQR || navigator.globalPrivacyControl ||
@@ -74,14 +94,15 @@
           ua.match(/\b(AppleWebKit)\/\d/)?.[1];
         if (!family || !/\b(?:AppleWebKit|Gecko)\/\d/.test(ua)) return;
         const nav = window.performance?.getEntriesByType?.("navigation")?.[0];
-        if (nav ? nav.type !== "navigate" : window.performance?.navigation?.type > 0) return;
+        if (nav ? nav.type !== "navigate" : window.performance?.navigation?.type !== 0) return;
+        if (!hasMatchingSource()) return;
         return fetch("https://eu.i.posthog.com/i/v0/e/", {
           method: "POST", keepalive: true, credentials: "omit", referrerPolicy: "no-referrer",
           // A plain JSON string avoids a CORS preflight racing the store redirect.
           headers: { "Content-Type": "text/plain;charset=UTF-8" },
           body: JSON.stringify({
             api_key: "phc_3wEcWLK4eiEMqCXx1xpVKgsFz5vnSCVXQW5MusFbHtH", event: "social_link_open", distinct_id: "download-link-" + source,
-            properties: { channel: source, ...(clip ? {clip} : {}), opening_filter: "browser-v2",
+            properties: { channel: source, ...(clip ? {clip} : {}), opening_filter: "browser-v2", origin_check: "channel-v1",
               $user_agent: family, $process_person_profile: false, $geoip_disable: true },
           }),
         }).catch(() => {});

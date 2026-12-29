@@ -56,14 +56,16 @@ test('The website no longer loads the retired analytics SDK or consent banner', 
 
 // Run the actual inline script without browser navigation, network or real timers.
 function downloadVisit({search = '?from=youtube', userAgent = 'iPhone', navigator = {},
-  visibilityState = 'visible', prerendering = false, focused = true, framed = false, performance, send = () => Promise.resolve()} = {}) {
+  referrer = 'https://www.' + new URLSearchParams(search).get('from') + '.com/',
+  visibilityState = 'visible', prerendering = false, focused = true, framed = false,
+  performance = {getEntriesByType: () => [{type: 'navigate'}]}, send = () => Promise.resolve()} = {}) {
   const script = read('download/index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
   const requests = [], destinations = [], timers = new Map();
   const links = {ios: {}, android: {}};
   const image = {};
   const panel = {hidden: true, querySelector: () => image};
   const document = Object.assign(new EventTarget(), {
-    visibilityState, prerendering, hasFocus: () => focused,
+    referrer, visibilityState, prerendering, hasFocus: () => focused,
     querySelector: selector => selector === '[data-scan]' ? panel : links[selector.match(/'(\w+)'/)[1]],
   });
   const window = Object.assign(new EventTarget(), {
@@ -144,12 +146,50 @@ for (const channel of channels) {
         assert.equal(body.event, 'social_link_open');
         assert.equal(body.distinct_id, 'download-link-' + channel);
         assert.deepEqual(body.properties, {
-          channel, ...(clip ? {clip} : {}), opening_filter: 'browser-v2', $user_agent: 'AppleWebKit', $process_person_profile: false, $geoip_disable: true,
+          channel, ...(clip ? {clip} : {}), opening_filter: 'browser-v2', origin_check: 'channel-v1', $user_agent: 'AppleWebKit', $process_person_profile: false, $geoip_disable: true,
         });
       }
     });
   }
 }
+
+test('Tagged URLs alone are not platform clicks; do not interrupt a store handoff', () => {
+  for (const channel of channels) {
+    const search = '?from=' + channel;
+    for (const referrer of ['', 'not a URL', 'https://getfiftn.com/', 'https://not' + channel + '.com/',
+      'https://' + channel + '.com.invalid/', 'http://' + channel + '.com/',
+      'https://' + channel + '.com@invalid.example/', 'https://' + (channel === 'youtube' ? 'tiktok' : 'youtube') + '.com/']) {
+      const visit = downloadVisit({search, referrer});
+      assert.equal(visit.requests.length, 0, channel + ' ' + referrer);
+      assert.equal(visit.destinations[0].searchParams.get('ct'), 'fiftn-' + channel);
+    }
+    for (const performance of [{}, {getEntriesByType: () => []}, {getEntriesByType: () => [{type: 'prerender'}]}]) {
+      const visit = downloadVisit({search, performance});
+      assert.equal(visit.requests.length, 0);
+      assert.equal(visit.destinations.length, 1);
+    }
+  }
+});
+
+test('Matching social redirectors and Android app origins never transmit referrer details', () => {
+  for (const [channel, referrer] of [
+    ['instagram','https://l.instagram.com/?u=private-test'], ['facebook','https://lm.facebook.com/'],
+    ['youtube','https://youtu.be/private-test'], ['tiktok','https://vm.tiktok.com/'],
+    ['snapchat','https://www.snapchat.com/'], ['instagram','android-app://com.instagram.android/'],
+    ['youtube','android-app://com.google.android.youtube/'], ['tiktok','android-app://com.zhiliaoapp.musically/'],
+    ['facebook','android-app://com.facebook.katana/'], ['snapchat','android-app://com.snapchat.android/']
+  ]) {
+    const visit = downloadVisit({search:'?from=' + channel, referrer});
+    assert.equal(visit.requests.length, 1);
+    const {body, options} = visit.requests[0];
+    assert.equal(body.properties.channel, channel);
+    assert.equal(body.properties.origin_check, 'channel-v1');
+    assert.equal(options.referrerPolicy, 'no-referrer');
+    assert.ok(!options.body.includes(referrer));
+    assert.ok(!options.body.includes('private-test'));
+  }
+  assert.equal(downloadVisit({referrer:'android-app://com.instagram.android/'}).requests.length, 0);
+});
 
 test('Foreground browsers including in-app views send only a coarse family, never the device string', () => {
   for (const [ua, family] of [
